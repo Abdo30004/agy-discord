@@ -69,4 +69,8 @@ func TestSanitizeStripsPromptsAndArgs(t *testing.T) {
 	if ev.ToolName != "run_command" {
 		t.Fatalf("expected toolName run_command, got %q", ev.ToolName)
 	}
+
+	if got := extractWorkspaceName([]string{"/home/dev/projects/my-app/"}, ""); got != "my-app" {
+		t.Fatalf("expected my-app for posix path, got %q", got)
+	}
 }

@@ -2,7 +2,7 @@ package hook
 
 import (
 	"encoding/json"
-	"path/filepath"
+	"path"
 	"strings"
 )
 
@@ -86,9 +86,10 @@ func extractWorkspaceName(paths []string, cwd string) string {
 	if target == "" {
 		return ""
 	}
-	cleaned := filepath.Clean(target)
-	base := filepath.Base(cleaned)
-	if base == "." || base == string(filepath.Separator) {
+	normalized := strings.ReplaceAll(target, "\\", "/")
+	cleaned := path.Clean(normalized)
+	base := path.Base(cleaned)
+	if base == "." || base == "/" {
 		return cleaned
 	}
 	return base
