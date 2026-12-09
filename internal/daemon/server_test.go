@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kasep/agy-discord/internal/config"
-	"github.com/kasep/agy-discord/internal/hook"
+	"github.com/Abdo30004/agy-discord/internal/config"
+	"github.com/Abdo30004/agy-discord/internal/hook"
 )
 
 func reserveFreePort(t *testing.T) string {

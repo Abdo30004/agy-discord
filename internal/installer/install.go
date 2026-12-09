@@ -9,8 +9,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/kasep/agy-discord/internal/config"
-	"github.com/kasep/agy-discord/internal/daemon"
+	"github.com/Abdo30004/agy-discord/internal/config"
+	"github.com/Abdo30004/agy-discord/internal/daemon"
 )
 
 // Options configures installing the global Antigravity plugin.
@@ -85,6 +85,15 @@ func Install(opts Options) (InstallResult, error) {
 	pluginManifest := map[string]any{
 		"name":        "agy-discord",
 		"description": "Discord Rich Presence lifecycle hook for all Antigravity instances (CLI, IDE, VS Code, App).",
+		"author": map[string]any{
+			"name": "Yahiaoui Abderrahmane",
+			"url":  "https://github.com/Abdo30004",
+		},
+		"homepage": "https://github.com/Abdo30004/agy-discord",
+		"repository": map[string]any{
+			"type": "git",
+			"url":  "https://github.com/Abdo30004/agy-discord",
+		},
 	}
 	if err := writeJSONFile(filepath.Join(pluginDir, "plugin.json"), pluginManifest); err != nil {
 		return res, err

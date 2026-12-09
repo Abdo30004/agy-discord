@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kasep/agy-discord/internal/config"
-	"github.com/kasep/agy-discord/internal/hook"
-	"github.com/kasep/agy-discord/internal/ipc"
-	"github.com/kasep/agy-discord/internal/render"
+	"github.com/Abdo30004/agy-discord/internal/config"
+	"github.com/Abdo30004/agy-discord/internal/hook"
+	"github.com/Abdo30004/agy-discord/internal/ipc"
+	"github.com/Abdo30004/agy-discord/internal/render"
 )
 
 // SessionState represents the current lifecycle phase of a tracked conversation.

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Abdo30004/agy-discord/internal/config"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/kasep/agy-discord/internal/config"
 )
 
 func TestTUIModelNavigationAndTemplates(t *testing.T) {

@@ -1,71 +1,168 @@
 # agy-discord
 
-Discord Rich Presence integration for **all** Google Antigravity surfaces (`agy` CLI, Antigravity IDE, VS Code extension, and Antigravity 2.0 App) built in pure Go.
+Live **Discord Rich Presence** for every Google Antigravity surface — **Antigravity CLI (`agy`)**, **Antigravity IDE**, **VS Code Extension**, and **Antigravity 2.0 App** — powered by a fast Go lifecycle hook, a shared local background daemon, and an interactive Bubble Tea TUI.
+
+---
+
+## What It Does
+
+- **Works across all Antigravity instances simultaneously**: Installed once as a global Antigravity plugin in `~/.gemini/config/plugins/agy-discord/`, automatically discovered by CLI, IDE, VS Code, and Antigravity 2.0.
+- **Zero agent slowdown**: The hook binary runs in a few milliseconds, strips sensitive prompts/tool arguments, forwards a lightweight event over localhost, prints `{}` to `stdout`, and exits immediately.
+- **Multi-session awareness**: Tracks concurrent conversations by `conversationId`, prioritizes whichever session is actively working, and shows an active session counter (`(2 active)`).
+- **Direct Discord IPC (no bot tokens needed)**: Connects locally to Discord's RPC named pipe (`\\.\pipe\discord-ipc-0..9` on Windows, Unix domain sockets on macOS/Linux).
+- **Interactive TUI Control Center**: Toggle Rich Presence on/off, customize each Rich Presence text/asset template with variable placeholders, filter surfaces, toggle individual fields, and preview your Discord card live.
+
+---
 
 ## Architecture
 
 ```text
-Antigravity Hook (CLI / IDE / VS Code / App)
-   │  stdin JSON (camelCase)
-   ▼
-agy-discord.exe hook        (starts in ~5ms, strips prompts/args, prints `{}`)
-   │  localhost POST /event (auto-spawns detached daemon if needed)
-   ▼
-agy-discord.exe daemon      (single shared background daemon across all instances)
-   ├─ Session Registry      (tracks multiple concurrent conversations by conversationId)
-   ├─ Stale Reaper          (auto-idles crashed terminals & exits when idle)
-   └─ Discord IPC Client    (connects to \\.\pipe\discord-ipc-0..9 / unix socket)
+  [agy CLI] ──────────┐
+  [Antigravity IDE] ──┼──► ~/.gemini/config/plugins/agy-discord/hooks.json
+  [VS Code Ext] ──────┤          │
+  [Antigravity 2.0] ──┘          ▼
+                         agy-discord hook   (<10ms, strips prompts/args, outputs {})
+                                 │  localhost POST /event (auto-spawns daemon)
+                                 ▼
+                         agy-discord daemon (single shared background process)
+                           ├─ Multi-session registry & priority selector
+                           ├─ Debouncer & stale-session reaper
+                           └─ Pure-Go Discord IPC client (SET_ACTIVITY / CLEAR_ACTIVITY)
 ```
 
-## Setup
+---
 
-1. **Create a Discord Application** (takes ~30s):
-   - Go to https://discord.com/developers/applications and click **New Application** (e.g., name it `Antigravity`).
-   - Copy the **Application ID** (Client ID).
-   - *(Optional)* Under **Rich Presence → Art Assets**, upload icons named `antigravity`, `cli`, `ide`, `app`.
+## Quick Start
 
-2. **Build & Install Global Plugin**:
-   ```powershell
-   go build -o bin/agy-discord.exe ./cmd/agy-discord
-   .\bin\agy-discord.exe install --client-id <YOUR_DISCORD_APP_ID>
-   ```
-   This installs the plugin into `~/.gemini/config/plugins/agy-discord/` (`plugin.json`, `hooks.json`, `config.json`, and `bin/agy-discord.exe`), which is automatically discovered by CLI, Antigravity IDE, VS Code, and Antigravity 2.0.
+### 1. Build from Source (or download a GitHub Release)
 
-3. **Launch the TUI Control Center**:
-   ```powershell
-   .\bin\agy-discord.exe
-   # or: .\bin\agy-discord.exe tui
-   ```
-   From the TUI you can:
-   - Toggle the system **ON / OFF** (`o`) and start/stop the background daemon
-   - Customize every Rich Presence field (`detailsTemplate`, `stateTemplate`, `largeTextTemplate`, `smallTextTemplate`, `largeImageKey`, `smallImageTemplate`) with placeholders like `{workspace}`, `{model}`, `{action}`, `{tool}`, `{state}`, `{surface}`, `{surface_key}`, `{active_count}`, `{active_suffix}`
-   - Toggle individual visibility flags (workspace, model, tool, surface, timer, active count, idle presence, icons) and per-surface filters (`CLI`, `IDE`, `App`)
-   - Live-preview the rendered Discord card and save & reload the daemon in one keypress (`s`)
+```powershell
+git clone https://github.com/Abdo30004/agy-discord.git
+cd agy-discord
+go build -o bin/agy-discord.exe ./cmd/agy-discord
+```
 
-4. **CLI Testing & Status**:
-   ```powershell
-   # Simulate a full hook lifecycle against the daemon + Discord IPC
-   .\bin\agy-discord.exe test --surface cli --hold 10
+### 2. Install the Global Plugin
 
-   # Or inspect live daemon & session state
-   .\bin\agy-discord.exe status
-   ```
+You can use the pre-configured example Discord Application ID **`1580307360751165583`** (which already comes with Rich Presence art assets `antigravity`, `cli`, `ide`, and `app` uploaded):
 
-## Configuration
+```powershell
+.\bin\agy-discord.exe install --client-id 1580307360751165583
+```
 
-Stored in `~/.gemini/config/plugins/agy-discord/config.json` (can also override via env vars `AGY_DISCORD_CLIENT_ID`, `AGY_DISCORD_LISTEN_ADDR`, `AGY_DISCORD_SHOW_MODEL`, `AGY_DISCORD_SHOW_TOOL`, `AGY_DISCORD_SHOW_WORKSPACE`):
+> **Want to use your own Discord Application instead?**
+> 1. Create an application at [Discord Developer Portal](https://discord.com/developers/applications) (e.g., named `Antigravity`).
+> 2. *(Optional)* Under **Rich Presence → Art Assets**, upload icons named `antigravity`, `cli`, `ide`, and `app`.
+> 3. Pass your own Application ID to `--client-id` (or configure it in the TUI).
+
+### 3. Verify Live Rich Presence
+
+```powershell
+.\bin\agy-discord.exe test --surface cli --hold 10
+.\bin\agy-discord.exe status
+```
+
+> **Note:** Make sure Discord Desktop has **Settings → Activity Privacy → Share my detected activity with others** enabled and your Discord status is not set to **Invisible**.
+
+---
+
+## Interactive TUI Control Center
+
+Launch the TUI by running the binary without arguments (or with `tui`):
+
+```powershell
+.\bin\agy-discord.exe
+# or
+.\bin\agy-discord.exe tui
+```
+
+### TUI Tabs & Keybindings
+
+| Tab | What You Can Manage |
+| :--- | :--- |
+| **`[1] Overview`** | Master System **ON / OFF** switch, Start/Stop background daemon, send a test pulse, save & reload, reinstall hooks, and inspect live tracked sessions across CLI / IDE / App. |
+| **`[2] Templates`** | Customize `detailsTemplate`, `stateTemplate`, `largeTextTemplate`, `smallTextTemplate`, `largeImageKey`, and `smallImageTemplate` with a live Discord card preview and placeholder reference. |
+| **`[3] Visibility & Surfaces`** | Toggle workspace, model, tool/action, surface label, elapsed timer, active count, idle presence behavior, large/small icons, and independently enable/disable **CLI**, **IDE / VS Code**, or **App**. |
+| **`[4] Connection & Timing`** | Edit `clientId`, `listenAddr`, `debounceMs`, `sessionStaleSeconds`, `sessionDropSeconds`, and `daemonIdleSeconds`. |
+
+**Shortcuts:** `Tab` / `1`-`4` switch tabs • `↑`/`↓` (`j`/`k`) navigate • `Space`/`Enter` toggle or edit • `r` reset template to default • `o` quick system ON/OFF • `s` save & reload daemon • `t` send test pulse • `q` quit.
+
+---
+
+## Template Placeholders
+
+All Rich Presence text fields support dynamic variable placeholders. When a visibility toggle hides a variable, dangling separators (like `•` or trailing `Working on`) are cleaned up automatically.
+
+| Placeholder | Description | Example |
+| :--- | :--- | :--- |
+| `{workspace}` | Workspace folder name | `agy-discord` |
+| `{model}` | Active Gemini model identifier | `gemini-4-hydrogen-high` |
+| `{action}` | Friendly current activity label | `Editing files` |
+| `{tool}` | Raw Antigravity tool name | `edit_file` |
+| `{state}` | Lifecycle state (`starting`, `thinking`, `tool`, `idle`, `error`) | `tool` |
+| `{surface}` | Antigravity surface label (`CLI`, `IDE`, `App`) | `CLI` |
+| `{surface_key}` | Surface asset key (`cli`, `ide`, `app`) | `cli` |
+| `{active_count}` | Number of currently active sessions | `2` |
+| `{active_suffix}` | Multi-session suffix when `active_count > 1` | ` (2 active)` |
+
+---
+
+## CLI Reference
+
+| Command | Description |
+| :--- | :--- |
+| `agy-discord` / `agy-discord tui` | Launch the interactive TUI control center |
+| `agy-discord install [--client-id ID]` | Install/update the global plugin in `~/.gemini/config/plugins/agy-discord/` |
+| `agy-discord config [--client-id ID]` | Update configuration and live-reload the running daemon |
+| `agy-discord status` | Print daemon status, Discord IPC state, active activity, and sessions JSON |
+| `agy-discord test [--surface cli\|ide\|app] [--hold N]` | Simulate hook lifecycle events against the daemon (or `--direct-ipc` for raw IPC test) |
+| `agy-discord stop` | Gracefully clear Rich Presence and stop the background daemon |
+| `agy-discord daemon [--foreground]` | Run the background daemon |
+| `agy-discord hook` | Hook entrypoint invoked by Antigravity `hooks.json` |
+| `agy-discord version` | Print build version |
+
+---
+
+## Configuration & Privacy
+
+Configuration is stored at `~/.gemini/config/plugins/agy-discord/config.json` and supports environment variable overrides (`AGY_DISCORD_ENABLED`, `AGY_DISCORD_CLIENT_ID`, `AGY_DISCORD_LISTEN_ADDR`, `AGY_DISCORD_SHOW_MODEL`, `AGY_DISCORD_SHOW_TOOL`, `AGY_DISCORD_SHOW_WORKSPACE`).
 
 ```json
 {
-  "clientId": "YOUR_DISCORD_APPLICATION_ID",
-  "listenAddr": "127.0.0.1:47823",
+  "enabled": true,
+  "clientId": "1580307360751165583",
+  "showWorkspace": true,
   "showModel": true,
   "showTool": true,
-  "showWorkspace": true,
+  "showSurface": true,
+  "showTimer": true,
+  "showActiveCount": true,
+  "showIdleSessions": true,
+  "showLargeImage": true,
+  "showSmallImage": true,
+  "enableCli": true,
+  "enableIde": true,
+  "enableApp": true,
+  "detailsTemplate": "Working on {workspace}",
+  "stateTemplate": "{action} • {surface}{active_suffix}",
+  "largeTextTemplate": "Antigravity • {model}",
+  "smallTextTemplate": "{surface} ({state})",
   "largeImageKey": "antigravity",
+  "smallImageTemplate": "{surface_key}",
+  "listenAddr": "127.0.0.1:47823",
   "sessionStaleSeconds": 120,
   "sessionDropSeconds": 600,
   "daemonIdleSeconds": 1200,
   "debounceMs": 3000
 }
 ```
+
+**Privacy & Safety:**
+- User prompts (`lastUserInput`), file paths outside the workspace basename, and shell/tool arguments (`toolCall.args`) are **never** forwarded to the daemon or Discord.
+- Hooks are strictly passive (`SessionStart`, `PreInvocation`, `PostInvocation`, `PostToolUse`, `Stop`) and fail open so they never block or alter Antigravity tool permissions.
+
+---
+
+## License
+
+MIT License — © 2026 **Yahiaoui Abderrahmane** ([LICENSE](LICENSE))

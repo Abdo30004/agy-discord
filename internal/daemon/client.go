@@ -8,7 +8,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/kasep/agy-discord/internal/hook"
+	"github.com/Abdo30004/agy-discord/internal/hook"
 )
 
 var fastClient = &http.Client{

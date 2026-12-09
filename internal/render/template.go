@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/kasep/agy-discord/internal/config"
+	"github.com/Abdo30004/agy-discord/internal/config"
 )
 
 // PlaceholderDoc describes a supported template variable for display in the TUI.

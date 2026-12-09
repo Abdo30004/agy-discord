@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Abdo30004/agy-discord/internal/config"
+	"github.com/Abdo30004/agy-discord/internal/daemon"
+	"github.com/Abdo30004/agy-discord/internal/hook"
+	"github.com/Abdo30004/agy-discord/internal/installer"
+	"github.com/Abdo30004/agy-discord/internal/ipc"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/kasep/agy-discord/internal/config"
-	"github.com/kasep/agy-discord/internal/daemon"
-	"github.com/kasep/agy-discord/internal/hook"
-	"github.com/kasep/agy-discord/internal/installer"
-	"github.com/kasep/agy-discord/internal/ipc"
 )
 
 type tabID int

@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/kasep/agy-discord/internal/config"
+	"github.com/Abdo30004/agy-discord/internal/config"
 )
 
 func TestTemplateWithVisibilityToggles(t *testing.T) {

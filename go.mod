@@ -1,4 +1,4 @@
-module github.com/kasep/agy-discord
+module github.com/Abdo30004/agy-discord
 
 go 1.26.5
 

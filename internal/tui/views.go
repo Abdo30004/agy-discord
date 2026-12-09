@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Abdo30004/agy-discord/internal/config"
+	"github.com/Abdo30004/agy-discord/internal/render"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/kasep/agy-discord/internal/config"
-	"github.com/kasep/agy-discord/internal/render"
 )
 
 type templateFieldDef struct {

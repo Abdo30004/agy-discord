@@ -12,14 +12,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Abdo30004/agy-discord/internal/config"
+	"github.com/Abdo30004/agy-discord/internal/daemon"
+	"github.com/Abdo30004/agy-discord/internal/hook"
+	"github.com/Abdo30004/agy-discord/internal/installer"
+	"github.com/Abdo30004/agy-discord/internal/ipc"
+	"github.com/Abdo30004/agy-discord/internal/tui"
 	"github.com/charmbracelet/bubbletea"
-	"github.com/kasep/agy-discord/internal/config"
-	"github.com/kasep/agy-discord/internal/daemon"
-	"github.com/kasep/agy-discord/internal/hook"
-	"github.com/kasep/agy-discord/internal/installer"
-	"github.com/kasep/agy-discord/internal/ipc"
-	"github.com/kasep/agy-discord/internal/tui"
 )
+
+var version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -45,6 +47,9 @@ func main() {
 		err = runStatus(args)
 	case "stop":
 		err = runStop(args)
+	case "version", "-v", "--version":
+		fmt.Printf("agy-discord %s\n", version)
+		return
 	case "test":
 		err = runTest(args)
 	case "install":
