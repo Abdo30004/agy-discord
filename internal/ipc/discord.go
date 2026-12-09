@@ -47,11 +47,13 @@ type Assets struct {
 // Client manages a persistent Discord IPC Rich Presence connection.
 type Client struct {
 	mu       sync.Mutex
+	stateMu  sync.RWMutex
 	clientID string
 	dialFn   func() (io.ReadWriteCloser, error)
 	conn     io.ReadWriteCloser
 	pid      int
 	nonceSeq atomic.Uint64
+	isConn   bool
 	lastErr  string
 }
 
@@ -75,16 +77,23 @@ func NewClientWithDialer(clientID string, dialFn func() (io.ReadWriteCloser, err
 
 // Connected reports whether an active IPC connection is open.
 func (c *Client) Connected() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.conn != nil
+	c.stateMu.RLock()
+	defer c.stateMu.RUnlock()
+	return c.isConn
 }
 
 // LastError returns the most recent IPC error string, if any.
 func (c *Client) LastError() string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.stateMu.RLock()
+	defer c.stateMu.RUnlock()
 	return c.lastErr
+}
+
+func (c *Client) setState(connected bool, errStr string) {
+	c.stateMu.Lock()
+	c.isConn = connected
+	c.lastErr = errStr
+	c.stateMu.Unlock()
 }
 
 // SetClientID updates the configured Discord Application ID and resets any existing connection.
@@ -118,17 +127,17 @@ func (c *Client) SetActivity(act *Activity) error {
 		// Retry once on broken pipe / stale connection.
 		c.closeLocked()
 		if connErr := c.ensureConnectedLocked(); connErr != nil {
-			c.lastErr = connErr.Error()
+			c.setState(false, connErr.Error())
 			return connErr
 		}
 		if retryErr := c.sendActivityLocked(act); retryErr != nil {
 			c.closeLocked()
-			c.lastErr = retryErr.Error()
+			c.setState(false, retryErr.Error())
 			return retryErr
 		}
 	}
 
-	c.lastErr = ""
+	c.setState(true, "")
 	return nil
 }
 
@@ -141,10 +150,10 @@ func (c *Client) ClearActivity() error {
 	}
 	if err := c.sendActivityLocked(nil); err != nil {
 		c.closeLocked()
-		c.lastErr = err.Error()
+		c.setState(false, err.Error())
 		return err
 	}
-	c.lastErr = ""
+	c.setState(true, "")
 	return nil
 }
 
@@ -156,6 +165,7 @@ func (c *Client) Close() error {
 }
 
 func (c *Client) closeLocked() error {
+	c.setState(false, c.LastError())
 	if c.conn == nil {
 		return nil
 	}
@@ -170,13 +180,13 @@ func (c *Client) ensureConnectedLocked() error {
 	}
 	if c.clientID == "" {
 		err := errors.New("discord clientId is not configured")
-		c.lastErr = err.Error()
+		c.setState(false, err.Error())
 		return err
 	}
 
 	conn, err := c.dialFn()
 	if err != nil {
-		c.lastErr = err.Error()
+		c.setState(false, err.Error())
 		return err
 	}
 	c.conn = conn
@@ -187,20 +197,20 @@ func (c *Client) ensureConnectedLocked() error {
 	}
 	if err := writeFrame(c.conn, opHandshake, handshake); err != nil {
 		c.closeLocked()
-		c.lastErr = err.Error()
+		c.setState(false, err.Error())
 		return fmt.Errorf("handshake write: %w", err)
 	}
 
 	op, payload, err := readFrame(c.conn)
 	if err != nil {
 		c.closeLocked()
-		c.lastErr = err.Error()
+		c.setState(false, err.Error())
 		return fmt.Errorf("handshake read: %w", err)
 	}
 	if op == opClose {
 		c.closeLocked()
 		err := fmt.Errorf("discord closed connection during handshake: %s", string(payload))
-		c.lastErr = err.Error()
+		c.setState(false, err.Error())
 		return err
 	}
 
@@ -208,11 +218,11 @@ func (c *Client) ensureConnectedLocked() error {
 	if err := json.Unmarshal(payload, &resp); err == nil && resp.Evt == "ERROR" {
 		c.closeLocked()
 		err := fmt.Errorf("discord handshake error: %s", string(payload))
-		c.lastErr = err.Error()
+		c.setState(false, err.Error())
 		return err
 	}
 
-	c.lastErr = ""
+	c.setState(true, "")
 	return nil
 }
 

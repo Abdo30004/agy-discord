@@ -114,8 +114,19 @@ func (s *Server) Run(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_ = httpSrv.Shutdown(shutdownCtx)
-	_ = s.ipc.ClearActivity()
-	_ = s.ipc.Close()
+
+	// Clear presence with a short bound so a slow Discord pipe cannot delay exit;
+	// closing the pipe also clears Rich Presence in Discord.
+	cleared := make(chan struct{})
+	go func() {
+		_ = s.ipc.ClearActivity()
+		_ = s.ipc.Close()
+		close(cleared)
+	}()
+	select {
+	case <-cleared:
+	case <-time.After(500 * time.Millisecond):
+	}
 	return nil
 }
 
