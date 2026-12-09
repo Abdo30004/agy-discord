@@ -68,12 +68,15 @@ func Install(opts Options) (InstallResult, error) {
 			// Stop any running daemon before replacing the Windows executable.
 			if daemon.HealthCheck(cfg.ListenAddr) {
 				_ = daemon.Shutdown(cfg.ListenAddr)
-				deadline := time.Now().Add(2 * time.Second)
+				deadline := time.Now().Add(3 * time.Second)
 				for time.Now().Before(deadline) && daemon.HealthCheck(cfg.ListenAddr) {
 					time.Sleep(50 * time.Millisecond)
 				}
+				// Give the OS a moment to release the executable image handle after socket close.
+				time.Sleep(150 * time.Millisecond)
 			}
-			if err := copyFile(opts.BinarySource, destBin, 0o755); err != nil {
+			_ = os.Remove(destBin + ".old")
+			if err := replaceBinary(opts.BinarySource, destBin); err != nil {
 				return res, fmt.Errorf("copy binary: %w", err)
 			}
 		}
@@ -134,6 +137,29 @@ func writeJSONFile(path string, v any) error {
 	}
 	b = append(b, '\n')
 	return os.WriteFile(path, b, 0o644)
+}
+
+func replaceBinary(src, dst string) error {
+	var lastErr error
+	for attempt := 0; attempt < 10; attempt++ {
+		err := copyFile(src, dst, 0o755)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		// On Windows, a running executable can often be renamed aside even when overwrite fails.
+		if runtime.GOOS == "windows" {
+			oldPath := dst + ".old"
+			_ = os.Remove(oldPath)
+			if renameErr := os.Rename(dst, oldPath); renameErr == nil {
+				if retryErr := copyFile(src, dst, 0o755); retryErr == nil {
+					return nil
+				}
+			}
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	return lastErr
 }
 
 func copyFile(src, dst string, mode os.FileMode) error {

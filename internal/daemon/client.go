@@ -89,6 +89,19 @@ func FetchStatus(listenAddr string) (StatusResponse, error) {
 	return out, err
 }
 
+// Reload tells the running daemon to re-read config.json and refresh Rich Presence.
+func Reload(listenAddr string) error {
+	resp, err := controlClient.Post("http://"+listenAddr+"/reload", "application/json", nil)
+	if err != nil {
+		return err
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("reload returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
 // Shutdown requests a graceful daemon stop.
 func Shutdown(listenAddr string) error {
 	resp, err := controlClient.Post("http://"+listenAddr+"/shutdown", "application/json", nil)

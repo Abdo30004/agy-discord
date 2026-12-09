@@ -220,6 +220,13 @@ func runConfig(args []string) error {
 	}
 	cfgPath, _ := config.DefaultConfigPath()
 	fmt.Printf("Saved configuration to %s\n", cfgPath)
+	if daemon.HealthCheck(cfg.ListenAddr) {
+		if err := daemon.Reload(cfg.ListenAddr); err != nil {
+			fmt.Printf("Warning: could not reload running daemon (%v); restart it with `agy-discord stop`\n", err)
+		} else {
+			fmt.Println("Reloaded running daemon configuration.")
+		}
+	}
 	return nil
 }
 
@@ -244,6 +251,12 @@ func runTest(args []string) error {
 		}
 		client := ipc.NewClient(cfg.ClientID)
 		defer client.Close()
+		t0 := time.Now()
+		if err := client.Connect(); err != nil {
+			return err
+		}
+		fmt.Printf("Connect: %s\n", time.Since(t0))
+		t1 := time.Now()
 		if err := client.SetActivity(&ipc.Activity{
 			Details:    "Working on agy-discord",
 			State:      "Testing Discord Rich Presence • CLI",
@@ -251,9 +264,13 @@ func runTest(args []string) error {
 		}); err != nil {
 			return err
 		}
+		fmt.Printf("SetActivity: %s\n", time.Since(t1))
 		fmt.Printf("Direct Discord IPC succeeded! Check Discord profile (holding %ds)...\n", *holdSec)
 		time.Sleep(time.Duration(*holdSec) * time.Second)
-		return client.ClearActivity()
+		t2 := time.Now()
+		err := client.ClearActivity()
+		fmt.Printf("ClearActivity: %s\n", time.Since(t2))
+		return err
 	}
 
 	cwd, _ := os.Getwd()

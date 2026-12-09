@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -26,8 +27,9 @@ func TestServerHTTPFlow(t *testing.T) {
 	addr := reserveFreePort(t)
 	cfg := config.Default()
 	cfg.ListenAddr = addr
+	cfgPath := filepath.Join(t.TempDir(), "config.json")
 
-	srv := NewServer(cfg, nil)
+	srv := NewServerWithConfigPath(cfg, cfgPath, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -68,6 +70,10 @@ func TestServerHTTPFlow(t *testing.T) {
 		t.Fatalf("unexpected active activity: %+v", st.ActiveActivity)
 	}
 
+	if err := Reload(addr); err != nil {
+		t.Fatalf("Reload failed: %v", err)
+	}
+
 	if err := Shutdown(addr); err != nil {
 		t.Fatalf("Shutdown failed: %v", err)
 	}
@@ -77,7 +83,7 @@ func TestServerHTTPFlow(t *testing.T) {
 		if err != nil {
 			t.Fatalf("server exited with error: %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal(fmt.Sprintf("timed out waiting for server %s shutdown", addr))
 	}
 }

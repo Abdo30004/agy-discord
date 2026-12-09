@@ -31,10 +31,11 @@ type StatusResponse struct {
 
 // Server coordinates incoming hook events and Discord Rich Presence updates.
 type Server struct {
-	cfg      config.Config
-	registry *Registry
-	ipc      *ipc.Client
-	logger   *log.Logger
+	cfg        config.Config
+	configPath string
+	registry   *Registry
+	ipc        *ipc.Client
+	logger     *log.Logger
 
 	notifyCh chan struct{}
 	stopCh   chan struct{}
@@ -47,16 +48,22 @@ type Server struct {
 
 // NewServer constructs a daemon Server.
 func NewServer(cfg config.Config, logger *log.Logger) *Server {
+	return NewServerWithConfigPath(cfg, "", logger)
+}
+
+// NewServerWithConfigPath constructs a daemon Server that reloads config from configPath.
+func NewServerWithConfigPath(cfg config.Config, configPath string, logger *log.Logger) *Server {
 	if logger == nil {
 		logger = log.New(io.Discard, "", 0)
 	}
 	return &Server{
-		cfg:      cfg,
-		registry: NewRegistry(),
-		ipc:      ipc.NewClient(cfg.ClientID),
-		logger:   logger,
-		notifyCh: make(chan struct{}, 1),
-		stopCh:   make(chan struct{}),
+		cfg:        cfg,
+		configPath: configPath,
+		registry:   NewRegistry(),
+		ipc:        ipc.NewClient(cfg.ClientID),
+		logger:     logger,
+		notifyCh:   make(chan struct{}, 1),
+		stopCh:     make(chan struct{}),
 	}
 }
 
@@ -73,6 +80,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/status", s.handleStatus)
 	mux.HandleFunc("/event", s.handleEvent)
+	mux.HandleFunc("/reload", s.handleReload)
 	mux.HandleFunc("/shutdown", s.handleShutdown)
 
 	httpSrv := &http.Server{
@@ -133,13 +141,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	s.mu.Lock()
+	cfg := s.cfg
+	s.mu.Unlock()
+
 	resp := StatusResponse{
 		PID:              os.Getpid(),
-		ListenAddr:       s.cfg.ListenAddr,
-		ClientConfigured: s.cfg.ClientID != "",
+		ListenAddr:       cfg.ListenAddr,
+		ClientConfigured: cfg.ClientID != "",
 		DiscordConnected: s.ipc.Connected(),
 		DiscordError:     s.ipc.LastError(),
-		ActiveActivity:   s.registry.BuildActivity(s.cfg),
+		ActiveActivity:   s.registry.BuildActivity(cfg),
 		Sessions:         s.registry.Snapshot(),
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -165,6 +177,30 @@ func (s *Server) handleEvent(w http.ResponseWriter, r *http.Request) {
 	s.scheduleSync(immediate)
 
 	writeJSON(w, http.StatusAccepted, map[string]any{"accepted": true})
+}
+
+func (s *Server) handleReload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	cfg, err := config.Load(s.configPath)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	s.mu.Lock()
+	cfg.ListenAddr = s.cfg.ListenAddr
+	s.cfg = cfg
+	s.mu.Unlock()
+
+	s.ipc.SetClientID(cfg.ClientID)
+	s.scheduleSync(true)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"reloaded":         true,
+		"clientConfigured": cfg.ClientID != "",
+	})
 }
 
 func (s *Server) handleShutdown(w http.ResponseWriter, r *http.Request) {
@@ -204,9 +240,9 @@ func (s *Server) syncLoop(ctx context.Context) {
 		case <-s.notifyCh:
 			s.mu.Lock()
 			elapsed := time.Since(s.lastSentAt)
+			debounce := s.cfg.DebounceWindow()
 			s.mu.Unlock()
 
-			debounce := s.cfg.DebounceWindow()
 			if elapsed >= debounce {
 				s.flushPresence()
 				if debounceTimer != nil {
@@ -222,7 +258,13 @@ func (s *Server) syncLoop(ctx context.Context) {
 			debounceCh = nil
 			s.flushPresence()
 		case now := <-reapTicker.C:
-			changed, total := s.registry.Reap(now, s.cfg.SessionStaleTTL(), s.cfg.SessionDropTTL())
+			s.mu.Lock()
+			staleTTL := s.cfg.SessionStaleTTL()
+			dropTTL := s.cfg.SessionDropTTL()
+			idleTTL := s.cfg.DaemonIdleTTL()
+			s.mu.Unlock()
+
+			changed, total := s.registry.Reap(now, staleTTL, dropTTL)
 			if changed {
 				s.flushPresence()
 			}
@@ -230,7 +272,7 @@ func (s *Server) syncLoop(ctx context.Context) {
 				s.mu.Lock()
 				idleFor := now.Sub(s.lastActivity)
 				s.mu.Unlock()
-				if idleFor >= s.cfg.DaemonIdleTTL() {
+				if idleFor >= idleTTL {
 					s.logger.Printf("daemon idle for %s with zero sessions; exiting", idleFor)
 					s.triggerStop()
 					return
@@ -241,12 +283,13 @@ func (s *Server) syncLoop(ctx context.Context) {
 }
 
 func (s *Server) flushPresence() {
-	act := s.registry.BuildActivity(s.cfg)
 	s.mu.Lock()
+	cfg := s.cfg
 	s.lastSentAt = time.Now()
 	s.mu.Unlock()
 
-	if s.cfg.ClientID == "" {
+	act := s.registry.BuildActivity(cfg)
+	if cfg.ClientID == "" {
 		return
 	}
 	if act == nil {
