@@ -31,7 +31,18 @@ agy-discord.exe daemon      (single shared background daemon across all instance
    ```
    This installs the plugin into `~/.gemini/config/plugins/agy-discord/` (`plugin.json`, `hooks.json`, `config.json`, and `bin/agy-discord.exe`), which is automatically discovered by CLI, Antigravity IDE, VS Code, and Antigravity 2.0.
 
-3. **Test**:
+3. **Launch the TUI Control Center**:
+   ```powershell
+   .\bin\agy-discord.exe
+   # or: .\bin\agy-discord.exe tui
+   ```
+   From the TUI you can:
+   - Toggle the system **ON / OFF** (`o`) and start/stop the background daemon
+   - Customize every Rich Presence field (`detailsTemplate`, `stateTemplate`, `largeTextTemplate`, `smallTextTemplate`, `largeImageKey`, `smallImageTemplate`) with placeholders like `{workspace}`, `{model}`, `{action}`, `{tool}`, `{state}`, `{surface}`, `{surface_key}`, `{active_count}`, `{active_suffix}`
+   - Toggle individual visibility flags (workspace, model, tool, surface, timer, active count, idle presence, icons) and per-surface filters (`CLI`, `IDE`, `App`)
+   - Live-preview the rendered Discord card and save & reload the daemon in one keypress (`s`)
+
+4. **CLI Testing & Status**:
    ```powershell
    # Simulate a full hook lifecycle against the daemon + Discord IPC
    .\bin\agy-discord.exe test --surface cli --hold 10

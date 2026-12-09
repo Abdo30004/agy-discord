@@ -67,3 +67,35 @@ func TestRegistryMultiInstanceAndReap(t *testing.T) {
 		t.Fatalf("expected nil activity when registry is empty")
 	}
 }
+
+func TestRegistryVisibilityAndSurfaceFilters(t *testing.T) {
+	reg := NewRegistry()
+	t0 := time.Unix(1700000000, 0)
+
+	reg.Apply(hook.SanitizedEvent{
+		ConversationID: "conv-ide",
+		Surface:        hook.SurfaceIDE,
+		SurfaceLabel:   "IDE",
+		WorkspaceName:  "web-app",
+		ModelName:      "gemini-4-hydrogen",
+		HookEventName:  "Stop",
+	}, t0)
+
+	cfg := config.Default()
+	cfg.ShowIdleSessions = false
+	if act := reg.BuildActivity(cfg); act != nil {
+		t.Fatalf("expected nil activity when ShowIdleSessions=false, got %+v", act)
+	}
+
+	cfg.ShowIdleSessions = true
+	cfg.EnableIDE = false
+	if act := reg.BuildActivity(cfg); act != nil {
+		t.Fatalf("expected nil activity when EnableIDE=false, got %+v", act)
+	}
+
+	cfg.EnableIDE = true
+	cfg.Enabled = false
+	if act := reg.BuildActivity(cfg); act != nil {
+		t.Fatalf("expected nil activity when Enabled=false, got %+v", act)
+	}
+}

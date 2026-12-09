@@ -12,17 +12,22 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/charmbracelet/bubbletea"
 	"github.com/kasep/agy-discord/internal/config"
 	"github.com/kasep/agy-discord/internal/daemon"
 	"github.com/kasep/agy-discord/internal/hook"
 	"github.com/kasep/agy-discord/internal/installer"
 	"github.com/kasep/agy-discord/internal/ipc"
+	"github.com/kasep/agy-discord/internal/tui"
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		printUsage()
-		os.Exit(1)
+		if err := runTUI(nil); err != nil {
+			fmt.Fprintf(os.Stderr, "agy-discord tui: %v\n", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	sub := os.Args[1]
@@ -30,6 +35,8 @@ func main() {
 
 	var err error
 	switch sub {
+	case "tui":
+		err = runTUI(args)
 	case "hook":
 		err = runHook(args)
 	case "daemon":
@@ -62,6 +69,8 @@ func printUsage() {
 	fmt.Println(`agy-discord - Discord Rich Presence for all Antigravity surfaces
 
 Usage:
+  agy-discord                    Launch the interactive TUI control center (same as agy-discord tui)
+  agy-discord tui                Launch the interactive TUI control center
   agy-discord hook               Read Antigravity hook JSON from stdin, forward to daemon, output {}
   agy-discord daemon             Run the persistent Rich Presence background daemon
   agy-discord install            Install global plugin into ~/.gemini/config/plugins/agy-discord
@@ -69,6 +78,16 @@ Usage:
   agy-discord status             Show daemon status, Discord IPC state, and active sessions
   agy-discord test               Send simulated hook events (or direct IPC check) to test setup
   agy-discord stop               Stop the running background daemon`)
+}
+
+func runTUI(_ []string) error {
+	m, err := tui.New("")
+	if err != nil {
+		return err
+	}
+	p := tea.NewProgram(m, tea.WithAltScreen())
+	_, err = p.Run()
+	return err
 }
 
 // runHook MUST always fail open and emit valid JSON on stdout.
@@ -92,7 +111,12 @@ func runHook(_ []string) error {
 	}
 
 	cfg, err := config.Load("")
-	if err != nil {
+	if err != nil || !cfg.Enabled {
+		return nil
+	}
+
+	sanitized := payload.Sanitize()
+	if !cfg.IsSurfaceEnabled(sanitized.Surface) {
 		return nil
 	}
 
@@ -100,7 +124,7 @@ func runHook(_ []string) error {
 	if err == nil {
 		_ = daemon.EnsureRunning(exe, cfg.ListenAddr)
 	}
-	_ = daemon.SendEvent(cfg.ListenAddr, payload.Sanitize())
+	_ = daemon.SendEvent(cfg.ListenAddr, sanitized)
 	return nil
 }
 

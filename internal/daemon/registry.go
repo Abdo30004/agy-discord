@@ -10,6 +10,7 @@ import (
 	"github.com/kasep/agy-discord/internal/config"
 	"github.com/kasep/agy-discord/internal/hook"
 	"github.com/kasep/agy-discord/internal/ipc"
+	"github.com/kasep/agy-discord/internal/render"
 )
 
 // SessionState represents the current lifecycle phase of a tracked conversation.
@@ -168,8 +169,12 @@ func (r *Registry) Snapshot() []Session {
 }
 
 // BuildActivity computes the aggregated Discord Rich Presence activity across all sessions.
-// Returns nil when no sessions are tracked.
+// Returns nil when disabled, no matching sessions exist, or idle sessions are hidden.
 func (r *Registry) BuildActivity(cfg config.Config) *ipc.Activity {
+	if !cfg.Enabled {
+		return nil
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -182,6 +187,9 @@ func (r *Registry) BuildActivity(cfg config.Config) *ipc.Activity {
 	earliestStart := time.Time{}
 
 	for _, s := range r.sessions {
+		if !cfg.IsSurfaceEnabled(s.Surface) {
+			continue
+		}
 		if isActiveState(s.State) {
 			activeCount++
 		}
@@ -196,42 +204,56 @@ func (r *Registry) BuildActivity(cfg config.Config) *ipc.Activity {
 	if primary == nil {
 		return nil
 	}
-
-	details := "Antigravity Agent"
-	if cfg.ShowWorkspace && primary.WorkspaceName != "" {
-		details = "Working on " + primary.WorkspaceName
+	if !cfg.ShowIdleSessions && activeCount == 0 {
+		return nil
 	}
 
-	action := formatAction(primary, cfg.ShowTool)
+	return BuildActivityForSession(cfg, *primary, activeCount, earliestStart)
+}
+
+// BuildActivityForSession renders an ipc.Activity for a single primary session
+// and active session count. Used by both the daemon and the TUI live preview.
+func BuildActivityForSession(cfg config.Config, primary Session, activeCount int, startAt time.Time) *ipc.Activity {
+	if !cfg.Enabled {
+		return nil
+	}
 	surfaceTag := primary.SurfaceLabel
 	if surfaceTag == "" {
 		surfaceTag = "Antigravity"
 	}
 
-	stateLine := fmt.Sprintf("%s • %s", action, surfaceTag)
-	if activeCount > 1 {
-		stateLine = fmt.Sprintf("%s • %s (%d active)", action, surfaceTag, activeCount)
-	}
-
-	largeText := "Antigravity"
-	if cfg.ShowModel && primary.ModelName != "" {
-		largeText = "Antigravity • " + primary.ModelName
+	vars := render.Vars{
+		Workspace:   primary.WorkspaceName,
+		Model:       primary.ModelName,
+		Action:      formatAction(&primary, cfg.ShowTool),
+		Tool:        primary.CurrentTool,
+		State:       string(primary.State),
+		Surface:     surfaceTag,
+		SurfaceKey:  primary.Surface,
+		ActiveCount: activeCount,
 	}
 
 	act := &ipc.Activity{
-		Details: clampRPCString(details),
-		State:   clampRPCString(stateLine),
-		Assets: &ipc.Assets{
-			LargeImage: cfg.LargeImageKey,
-			LargeText:  clampRPCString(largeText),
-			SmallImage: primary.Surface,
-			SmallText:  clampRPCString(surfaceTag),
-		},
+		Details: render.Template(cfg.DetailsTemplate, cfg, vars),
+		State:   render.Template(cfg.StateTemplate, cfg, vars),
 	}
 
-	if !earliestStart.IsZero() {
+	if cfg.ShowLargeImage || cfg.ShowSmallImage {
+		assets := &ipc.Assets{}
+		if cfg.ShowLargeImage {
+			assets.LargeImage = strings.TrimSpace(cfg.LargeImageKey)
+			assets.LargeText = render.Template(cfg.LargeTextTemplate, cfg, vars)
+		}
+		if cfg.ShowSmallImage {
+			assets.SmallImage = render.Template(cfg.SmallImageTemplate, cfg, vars)
+			assets.SmallText = render.Template(cfg.SmallTextTemplate, cfg, vars)
+		}
+		act.Assets = assets
+	}
+
+	if cfg.ShowTimer && !startAt.IsZero() {
 		act.Timestamps = &ipc.Timestamps{
-			Start: earliestStart.Unix(),
+			Start: startAt.Unix(),
 		}
 	}
 
@@ -267,7 +289,7 @@ func formatAction(s *Session, showTool bool) string {
 		return "Thinking"
 	case StateTool:
 		if !showTool || s.CurrentTool == "" {
-			return "Running tool"
+			return "Working"
 		}
 		return friendlyToolLabel(s.CurrentTool)
 	case StateError:
@@ -299,15 +321,4 @@ func friendlyToolLabel(name string) string {
 		}
 		return "Running " + name
 	}
-}
-
-func clampRPCString(s string) string {
-	s = strings.TrimSpace(s)
-	if len(s) == 1 {
-		return s + " "
-	}
-	if len(s) > 128 {
-		return s[:125] + "..."
-	}
-	return s
 }

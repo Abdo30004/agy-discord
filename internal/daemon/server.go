@@ -22,6 +22,7 @@ import (
 type StatusResponse struct {
 	PID              int           `json:"pid"`
 	ListenAddr       string        `json:"listenAddr"`
+	Enabled          bool          `json:"enabled"`
 	ClientConfigured bool          `json:"clientConfigured"`
 	DiscordConnected bool          `json:"discordConnected"`
 	DiscordError     string        `json:"discordError,omitempty"`
@@ -159,6 +160,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	resp := StatusResponse{
 		PID:              os.Getpid(),
 		ListenAddr:       cfg.ListenAddr,
+		Enabled:          cfg.Enabled,
 		ClientConfigured: cfg.ClientID != "",
 		DiscordConnected: s.ipc.Connected(),
 		DiscordError:     s.ipc.LastError(),
@@ -303,7 +305,7 @@ func (s *Server) flushPresence() {
 	if cfg.ClientID == "" {
 		return
 	}
-	if act == nil {
+	if !cfg.Enabled || act == nil {
 		if err := s.ipc.ClearActivity(); err != nil {
 			s.logger.Printf("clear activity: %v", err)
 		}
