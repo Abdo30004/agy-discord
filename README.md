@@ -53,7 +53,7 @@ You can use the pre-configured example Discord Application ID **`158030736075116
 > **Want to use your own Discord Application instead?**
 > 1. Create an application at [Discord Developer Portal](https://discord.com/developers/applications) (e.g., named `Antigravity`).
 > 2. Upload the Rich Presence art assets under **Rich Presence → Art Assets**:
->    - `antigravity` — the official Antigravity logo (`large_image`)
+>    - `antigravity` — [`images/antigravity.png`](images/antigravity.png) (`large_image`)
 >    - `cli` — [`images/cli.png`](images/cli.png)
 >    - `ide` — [`images/ide.png`](images/ide.png)
 >    - `app` — [`images/app.png`](images/app.png)
@@ -63,7 +63,7 @@ You can use the pre-configured example Discord Application ID **`158030736075116
 
 | Asset Key | File | Surface | Preview |
 | :--- | :--- | :--- | :---: |
-| `antigravity` | *(Official Antigravity logo)* | Main large image | — |
+| `antigravity` | [`images/antigravity.png`](images/antigravity.png) | Main large image | <img src="images/antigravity.png" width="48" alt="Antigravity logo" /> |
 | `cli` | [`images/cli.png`](images/cli.png) | Antigravity CLI (`agy`) | <img src="images/cli.png" width="48" alt="CLI icon" /> |
 | `ide` | [`images/ide.png`](images/ide.png) | Antigravity IDE / VS Code | <img src="images/ide.png" width="48" alt="IDE icon" /> |
 | `app` | [`images/app.png`](images/app.png) | Antigravity 2.0 Desktop App | <img src="images/app.png" width="48" alt="App icon" /> |
