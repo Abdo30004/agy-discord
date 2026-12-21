@@ -45,7 +45,7 @@ func TestLoadAndSaveDefaults(t *testing.T) {
 func TestBackwardCompatibleUnmarshalPreservesNewDefaults(t *testing.T) {
 	tmp := t.TempDir()
 	path := filepath.Join(tmp, "config.json")
-	legacy := []byte(`{"clientId": "1565888374517272626", "showModel": false}`)
+	legacy := []byte(`{"clientId": "123456789012345678", "showModel": false}`)
 	if err := os.WriteFile(path, legacy, 0o600); err != nil {
 		t.Fatal(err)
 	}

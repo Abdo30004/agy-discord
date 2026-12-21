@@ -1,5 +1,10 @@
 # agy-discord
 
+[![CI](https://github.com/Abdo30004/agy-discord/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdo30004/agy-discord/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Abdo30004/agy-discord)](https://github.com/Abdo30004/agy-discord/releases)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/Abdo30004/agy-discord)](go.mod)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Live **Discord Rich Presence** for every Google Antigravity surface — **Antigravity CLI (`agy`)**, **Antigravity IDE**, **VS Code Extension**, and **Antigravity 2.0 App** — powered by a fast Go lifecycle hook, a shared local background daemon, and an interactive Bubble Tea TUI.
 
 ---
@@ -34,12 +39,27 @@ Live **Discord Rich Presence** for every Google Antigravity surface — **Antigr
 
 ## Quick Start
 
-### 1. Build from Source (or download a GitHub Release)
+### 1. Install
 
+**Option A — Prebuilt binary:** Download the archive for your OS/arch from [GitHub Releases](https://github.com/Abdo30004/agy-discord/releases).
+
+**Option B — Go install:**
+```bash
+go install github.com/Abdo30004/agy-discord/cmd/agy-discord@latest
+```
+
+**Option C — Build from source:**
 ```powershell
+# Windows (PowerShell)
 git clone https://github.com/Abdo30004/agy-discord.git
 cd agy-discord
 go build -o bin/agy-discord.exe ./cmd/agy-discord
+```
+```bash
+# macOS / Linux
+git clone https://github.com/Abdo30004/agy-discord.git
+cd agy-discord
+go build -o bin/agy-discord ./cmd/agy-discord
 ```
 
 ### 2. Install the Global Plugin
@@ -47,7 +67,12 @@ go build -o bin/agy-discord.exe ./cmd/agy-discord
 You can use the pre-configured example Discord Application ID **`1580307360751165583`** (which already comes with Rich Presence art assets `antigravity`, `cli`, `ide`, and `app` uploaded):
 
 ```powershell
+# Windows
 .\bin\agy-discord.exe install --client-id 1580307360751165583
+```
+```bash
+# macOS / Linux
+./bin/agy-discord install --client-id 1580307360751165583
 ```
 
 > **Want to use your own Discord Application instead?**
@@ -173,6 +198,21 @@ Configuration is stored at `~/.gemini/config/plugins/agy-discord/config.json` an
 **Privacy & Safety:**
 - User prompts (`lastUserInput`), file paths outside the workspace basename, and shell/tool arguments (`toolCall.args`) are **never** forwarded to the daemon or Discord.
 - Hooks are strictly passive (`SessionStart`, `PreInvocation`, `PostInvocation`, `PostToolUse`, `Stop`) and fail open so they never block or alter Antigravity tool permissions.
+
+---
+
+## Troubleshooting
+
+- **Presence not showing in Discord:** Run `agy-discord status` and confirm `"enabled": true`, `"clientConfigured": true`, and `"discordConnected": true`. Verify Discord Desktop has **Activity Privacy → Share my detected activity with others** enabled and your status is not **Invisible**.
+- **Linux / Flatpak Discord:** The IPC dialer checks `$XDG_RUNTIME_DIR`, `$TMPDIR`, `$TMP`, `$TEMP`, and `/tmp`, including Flatpak's `app/com.discordapp.Discord/` subdirectory.
+- **Inspect daemon logs:** Check `~/.gemini/config/plugins/agy-discord/data/daemon.log`, or run `agy-discord daemon --foreground` after `agy-discord stop`.
+
+---
+
+## Contributing & Security
+
+- Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+- To report a security vulnerability privately, see [SECURITY.md](SECURITY.md).
 
 ---
 

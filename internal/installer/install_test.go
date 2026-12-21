@@ -15,6 +15,13 @@ func TestInstallPluginLayout(t *testing.T) {
 	}
 
 	pluginDir := filepath.Join(tmp, "plugins", "agy-discord")
+	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Avoid touching any live daemon listening on the default port during tests.
+	if err := os.WriteFile(filepath.Join(pluginDir, "config.json"), []byte(`{"listenAddr":"127.0.0.1:0"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	res, err := Install(Options{
 		BinarySource: fakeBin,
 		ClientID:     "999888777",

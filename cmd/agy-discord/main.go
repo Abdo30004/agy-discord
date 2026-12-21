@@ -225,6 +225,7 @@ func runInstall(args []string) error {
 
 func runConfig(args []string) error {
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
+	enabled := fs.Bool("enabled", true, "Enable or disable Rich Presence globally")
 	clientID := fs.String("client-id", "", "Set Discord Application Client ID")
 	showModel := fs.Bool("show-model", true, "Show active model name in Discord hover text")
 	showTool := fs.Bool("show-tool", true, "Show current tool activity in Discord state")
@@ -237,12 +238,20 @@ func runConfig(args []string) error {
 	if err != nil {
 		return err
 	}
-	if *clientID != "" {
-		cfg.ClientID = *clientID
-	}
-	cfg.ShowModel = *showModel
-	cfg.ShowTool = *showTool
-	cfg.ShowWorkspace = *showWorkspace
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "enabled":
+			cfg.Enabled = *enabled
+		case "client-id":
+			cfg.ClientID = *clientID
+		case "show-model":
+			cfg.ShowModel = *showModel
+		case "show-tool":
+			cfg.ShowTool = *showTool
+		case "show-workspace":
+			cfg.ShowWorkspace = *showWorkspace
+		}
+	})
 
 	if err := config.Save("", cfg); err != nil {
 		return err
